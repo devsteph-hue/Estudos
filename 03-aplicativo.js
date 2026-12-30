@@ -96,6 +96,10 @@ function redesenhar(){const f=document.activeElement;if(/INPUT|TEXTAREA/.test(f?
 let tt;const avisar=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3500)};
 const barra=p=>`<div class="bar"><i style="width:${p}%"></i></div>`;
 const DIAS=[...new Set(SES.map(s=>s.data))],doDia=d=>SES.filter(s=>s.data===d),carga=d=>doDia(d).reduce((a,s)=>a+s.min,0);
+/* além das sessões: cartões, mapas e questões do aplicativo. Concluído fica em ses['x'+dia] */
+const EX=window.EXTRAS||{dias:{},dentro:{}},exDe=d=>EX.dias[d],exQ=d=>exDe(d).filter(x=>x[1]).length*10,exMin=d=>exDe(d)?EX.cartoes+exDe(d).length*EX.mapa+exQ(d)*EX.questao:0;
+const exOk=d=>st.ses['x'+d]?.k===1,exTxt=d=>['cartões',...(exDe(d).length?[plural(exDe(d).length,'mapa','mapas')]:[]),...(exQ(d)?[exQ(d)+' questões']:[])].join(', ').replace(/, ([^,]*)$/,' e $1');
+const respondidas=t=>t.questoes.filter(q=>st.que[q.id]?.a).length;
 const tempo=m=>m%60?Math.floor(m/60)+'h'+String(m%60).padStart(2,'0'):m/60+'h';
 
 function sessao(s,n,ab){const e=st.ses[s.id]||{},ok=e.k===1,t=PORNOME[chT(s.materia,s.topico)];
@@ -113,20 +117,36 @@ function sessao(s,n,ab){const e=st.ses[s.id]||{},ok=e.k===1,t=PORNOME[chT(s.mate
   ${t?`<button data-a="mapa" data-id="${t.id}">Mapa</button><button data-a="qt" data-id="${t.id}">Questões</button>`:''}
   ${rev?`<button data-a="mist" data-id="${s.semana}">15 questões misturadas</button>`:''}</div></div>`:''}</article>`}
 
+function extra(d,ab){
+  if(!exDe(d))return`<p class="dica" style="margin-top:18px"><b>Cartões: opcional hoje.</b> Se sobrarem uns minutos, faça alguns. Se não, tudo bem.</p>`;
+  const ok=exOk(d),den=EX.dentro[d]||[],bt=(t,q)=>`<div class="row"><button data-a="mapa" data-id="${t.id}">Mapa</button>${q?`<button data-a="qt" data-id="${t.id}">Questões</button>`:''}</div>`;
+  return`<article class="ses ${ok?'ok':''}"><button class="hd" data-a="abrir" data-id="x${d}" aria-expanded="${ab}"><span class="num">${ok?'✓':'+'}</span><span><h3>No aplicativo</h3><span class="soft">${exTxt(d)}</span></span><span class="min">${tempo(exMin(d))}</span></button>
+  ${ab?`<div class="corpo"><p><b>Cartões do dia</b> <span class="soft">· até ${EX.cartoes} min</span></p><div class="row"><button data-a="ircartoes">Abrir cartões</button></div>
+  ${exDe(d).map(([id,q])=>{const t=TOP[id];return`<p style="margin-top:18px"><b>${esc(t.materia)}:</b> ${esc(t.topico)}<br><span class="soft sm">${q?`mapa e 10 questões · ${EX.mapa+10*EX.questao} min · ${respondidas(t)} de ${t.questoes.length} respondidas`:`só o mapa · ${EX.mapa} min`}</span></p>${bt(t,q)}`}).join('')}
+  <div class="row" style="margin-top:18px"><button class="${ok?'':'main'}" data-a="exfeito" data-id="${d}">${ok?'Desfazer “Concluí”':'Concluí'}</button></div></div>`:''}</article>`}
+
+function telaTotal(){const h=hoje(),sa=doDia(DIAS.find(d=>d>=h)||FIM)[0].semana,som=l=>l.reduce((a,d)=>a+carga(d)+exMin(d),0),ses=DIAS.reduce((a,d)=>a+carga(d),0),tt=som(DIAS);
+  let x=`<div class="wrap"><button class="link" data-a="total">‹ Voltar</button><h1>Cronograma total</h1><p><span class="gr">${Math.round(tt/60)}h</span><br>até ${curta(FIM)}: ${tempo(ses)} de sessões e ${tempo(tt-ses)} de cartões, mapas e questões do aplicativo.</p><p class="soft">Do 1º ao 9º dia útil são 2h. Depois, de 3h15 a 4h15. Toque em um dia para abrir.</p>`;
+  for(const w of[...new Set(SES.map(s=>s.semana))]){const l=DIAS.filter(d=>doDia(d)[0].semana===w);
+    x+=`<details ${w===sa?'open':''}><summary>Semana ${w} · ${curta(l[0])} a ${curta(l[l.length-1])} · ${tempo(som(l))}</summary>`+l.map(d=>{const s=doDia(d),ok=s.every(feita)&&(!exDe(d)||exOk(d));
+      return`<button class="lin" data-a="dia" data-id="${d}"><b class="${ok?'verde':'soft'}">${ok?'✓':'○'}</b><span><b>${esc(s[0].dia)}, ${curta(d)} · ${tempo(carga(d)+exMin(d))}</b><br>${s.map(y=>esc(y.materia)).join(' · ')}<br><span class="soft">${exDe(d)?'No aplicativo: '+exTxt(d):'Cartões opcionais'}</span></span></button>`}).join('')+'</details>'}
+  return x+'</div>'}
+
 function telaHoje(){
-  if(lista)return telaLista();
+  if(lista)return lista==='total'?telaTotal():telaLista();
   const h=hoje(),d=D||(h<INI?INI:h),ss=doDia(d),fe=ss.filter(feita).length,ehHoje=d===h;
   const antes=DIAS.filter(x=>x<d).pop(),dep=DIAS.find(x=>x>d),pr=ss.find(s=>!feita(s));
   const tit=ehHoje?'Hoje':longa(d);
   let x=`<div class="band"><div class="wrap"><div class="top"><button data-a="dia" data-id="${antes||''}" ${antes?'':'disabled style="visibility:hidden"'} aria-label="Dia de estudo anterior">‹</button><h1>${tit}</h1><button data-a="dia" data-id="${dep||''}" ${dep?'':'disabled style="visibility:hidden"'} aria-label="Próximo dia de estudo">›</button></div>
-  ${ss.length?barra(fe/ss.length*100):''}<p style="text-align:center">${ehHoje?longa(d)+' · ':''}${ss.length?`${fe} de ${plural(ss.length,'sessão feita','sessões feitas')} · ${tempo(carga(d))}`:'dia de folga'}</p></div></div><div class="wrap">`;
+  ${ss.length?barra(fe/ss.length*100):''}<p style="text-align:center">${ehHoje?longa(d)+' · ':''}${ss.length?`${fe} de ${plural(ss.length,'sessão feita','sessões feitas')} · ${tempo(carga(d)+exMin(d))} no total`:'dia de folga'}</p></div></div><div class="wrap">`;
   if(h<INI&&d===INI)x+=`<p class="dica">Os estudos começam em ${longa(INI).toLowerCase()}: ${dif(h,INI)===1?'falta 1 dia':'faltam '+dif(h,INI)+' dias'}. Este é o seu primeiro dia. Pode olhar tudo com calma.</p>`;
   if(!ehHoje&&!(h<INI&&d===INI))x+=`<p><button class="link" data-a="dia" data-id="">Voltar para hoje</button></p>`;
   if(!ss.length)x+=h>FIM&&ehHoje?`<h2>O cronograma terminou.</h2><p>Veja em Progresso o quanto você avançou.</p>`:`<h2>Folga. Descanse sem culpa.</h2><p>${dep?'O próximo dia de estudo é '+longa(dep).toLowerCase()+'.':''}</p>`;
-  else if(fe===ss.length)x+=`<h2 class="verde">Tudo feito neste dia.</h2>`;
+  else if(fe===ss.length&&(!exDe(d)||exOk(d)))x+=`<h2 class="verde">Tudo feito neste dia.</h2>`;
   ss.forEach((s,i)=>x+=sessao(s,i+1,abertos[s.id]??(s===pr)));
+  if(ss.length)x+=extra(d,abertos['x'+d]??(!pr&&!exOk(d)));
   if(ehHoje)x+=pendencias(d);
-  return x+`<p style="margin-top:24px"><button data-a="lista">Ver as ${SES.length} sessões</button></p>${guardaOk?'':'<p class="verm">Este navegador não está deixando salvar. Saia do modo anônimo.</p>'}</div>`}
+  return x+`<div class="row" style="margin-top:24px"><button data-a="total">Ver o cronograma total</button><button data-a="lista">Ver as ${SES.length} sessões</button></div>${guardaOk?'':'<p class="verm">Este navegador não está deixando salvar. Saia do modo anônimo.</p>'}</div>`}
 
 function pendencias(h){
   const p=SES.filter(s=>s.data<h&&!feita(s));if(!p.length)return'';
@@ -200,11 +220,12 @@ function telaProgresso(){
   const fr=mats.map(m=>{let a=0,c=0;for(const[k,v]of Object.entries(st.que))if(QUE[k]?.t.materia===m){a+=v.a||0;c+=v.c||0}
     for(const[k,v]of Object.entries(st.car))if(CAR[k]?.t.materia===m&&!CAR[k].erro){a+=v.n||0;c+=(v.n||0)-(v.x||0)}return{m,a,p:a?Math.round(c/a*100):0}}).filter(x=>x.a>=5).sort((a,b)=>a.p-b.p);
   const li=(n,l)=>`<div class="mat"><b>${esc(n)}</b><span>${pct(l)}% <span class="soft">(${l.filter(feita).length}/${l.length})</span></span>${barra(pct(l))}</div>`;
-  return`<div class="wrap"><h1>Progresso</h1><p><span class="gr">${pct(SES)}%</span><br>${f.length} de ${tot} sessões · ${h.toLocaleString('pt-BR')} h de ${(SES.reduce((a,s)=>a+s.min,0)/60).toLocaleString('pt-BR')} h</p>
+  return`<div class="wrap"><h1>Progresso</h1><p><span class="gr">${pct(SES)}%</span><br>${f.length} de ${tot} sessões · ${h.toLocaleString('pt-BR')} h de ${(SES.reduce((a,s)=>a+s.min,0)/60).toLocaleString('pt-BR')} h de sessões<br><span class="soft">Com cartões, mapas e questões do aplicativo: ${(Math.round((h*60+DIAS.filter(exOk).reduce((a,d)=>a+exMin(d),0))/6)/10).toLocaleString('pt-BR')} h de ${Math.round(DIAS.reduce((a,d)=>a+carga(d)+exMin(d),0)/60)} h</span></p>
   <h2>Por concurso</h2>${li('Banco do Brasil',conc('BB'))}${li('ALEPE',conc('ALEPE'))}<p class="soft sm">As sessões que servem para os dois contam nos dois.</p>
   <h2>Onde você está mais fraca</h2>${fr.length?fr.slice(0,3).map(x=>`<div class="mat"><b>${esc(x.m)}</b><span class="${x.p<70?'verm':''}">${x.p}% de acerto</span>${barra(x.p)}</div>`).join('')+'<p class="soft sm">Conta questões e cartões, a partir de 5 respostas por matéria.</p>':'<p>Responda pelo menos 5 questões ou cartões de uma matéria para ela aparecer aqui.</p>'}
   <h2>Por matéria</h2><div class="dois" style="gap:0 34px">${mats.map(m=>li(m,SES.filter(s=>s.materia===m))).join('')}</div>
   <h2>Seu progresso está salvo</h2><div class="caixa"><h3>Backup</h3><p>Tudo fica guardado neste aparelho. Uma vez por semana, salve uma cópia.</p><div class="row"><button class="main" data-a="backup">Salvar backup</button><button data-a="restaurar">Restaurar backup</button></div><input type="file" id="arq" accept=".json,application/json" hidden><div id="copia"></div></div>
+  <div class="caixa"><h3>Aplicativo e planilha juntos</h3><p>O que você concluiu aqui vira X na planilha. O que você marcou na planilha entra aqui. Páginas lidas e observações não mudam.</p><ol><li>Salve e feche a planilha.</li><li>Toque no botão e escolha o arquivo.</li><li>Guarde a planilha que baixar no lugar da antiga.</li></ol><div class="row"><button class="main" data-a="planilha">Juntar com a minha planilha</button><button data-a="modelo">Não tenho a planilha: baixar uma preenchida</button></div><input type="file" id="xls" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><p id="xlsmsg" role="status" style="margin:12px 0 0">${esc(xlsMsg)}</p></div>
   <div class="caixa"><h3>Celular e computador juntos</h3>${sinc?`<p>Ligado. O progresso passa pela sua conta do GitHub.</p><p id="sincmsg" class="soft">${esc(sincMsg||'Sincronizando…')}</p><div class="row"><button data-a="sincja">Sincronizar agora</button><button class="link" data-a="desligar">Desligar neste aparelho</button></div>`
   :`<p>Faça uma vez em cada aparelho, já no site do GitHub (na prévia do Claude não funciona).</p><ol><li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Meus%20estudos" target="_blank" rel="noopener">Crie uma chave no GitHub</a>. Em “Expiration”, escolha uma data depois de 22/06/2027. Deixe marcada só a opção <b>gist</b>.</li><li>Copie a chave e cole aqui embaixo.</li></ol><label for="tk">Chave do GitHub</label><input id="tk" type="password" autocomplete="off" placeholder="ghp_…"><p id="sincmsg" class="verm" style="margin:10px 0">${esc(sincMsg)}</p><button data-a="ligar">Ligar</button><p class="soft sm" style="margin-top:12px">A chave fica só neste navegador. Não use em computador de outras pessoas nem mande a chave para ninguém. O arquivo do progresso não aparece no seu perfil, mas quem tiver o endereço dele consegue ler: não escreva senhas em “Onde parei”.</p>`}</div></div>`}
 
@@ -224,12 +245,24 @@ setInterval(()=>{
 },1000);
 addEventListener('pagehide',gravaTempo);
 
+/* ---------- planilha ---------- */
+let xlsMsg='';
+function juntarPlanilha(buf,nome){
+  const m=[],r=PLANILHA.juntar(new Uint8Array(buf),{existe:id=>typeof id==='string'?!!exDe(id.slice(1)):!!SES[id-1],ler:id=>st.ses[id]||{},
+    marcar:id=>m.push([id,{k:1,t:typeof id==='string'?id.slice(1):SES[id-1].data}]),anotar:(id,o)=>m.push([id,{o}])});
+  for(const[id,v]of m)por('ses',id,v);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([r.arquivo],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=nome;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4);
+  xlsMsg='Pronto. '+(r.daqui||r.dela?`${plural(r.daqui,'mudança foi','mudanças foram')} para a planilha e ${plural(r.dela,'veio','vieram')} para o aplicativo.`:'Os dois já estavam iguais.')+' A planilha atualizada foi baixada.'+(r.total?'':' Esta é uma versão antiga, sem a aba CRONOGRAMA TOTAL.');desenhar();$('#xlsmsg')?.scrollIntoView({block:'center'})}
+
 /* ---------- toques ---------- */
 const ir=r=>{if(rota()===r)desenhar(1);else location.hash=r};
 const acoes={
   abrir(id,b){abertos[id]=b.getAttribute('aria-expanded')!=='true';desenhar()},
   dia(id){D=id&&id!==hoje()?id:null;lista=false;abertos={};mostraPend=false;desenhar(1)},
-  lista(){lista=!lista;desenhar(1)},pend(){mostraPend=true;desenhar()},
+  lista(){lista=!lista;desenhar(1)},total(){lista=lista==='total'?false:'total';desenhar(1)},ircartoes(){ir('cartoes')},
+  exfeito(d){const k=exOk(d)?0:1;por('ses','x'+d,{k,t:k?hoje():''});abertos={};desenhar();avisar(k?'Parte do aplicativo concluída.':'Reaberto.')},
+  planilha(){$('#xls').click()},
+  async modelo(){try{const r=await fetch('10-planilha-modelo.xlsx');if(!r.ok)throw 0;juntarPlanilha(await r.arrayBuffer(),'CRONOGRAMA_BB_e_ALEPE.xlsx')}catch{avisar('Não consegui baixar a planilha. Confira a internet e tente de novo.')}},pend(){mostraPend=true;desenhar()},
   feito(id){const s=SES[id-1],k=feita(s)?0:1;por('ses',id,{k,t:k?hoje():''});if(k&&T?.id===+id){T=null;guardar(CHAVE+'-crono',T)}abertos={};if(k&&s.data<hoje())mostraPend=false;desenhar();avisar(k?'Sessão concluída.':'Sessão reaberta.')},
   crono(id){id=+id;try{som??=new(window.AudioContext||window.webkitAudioContext)();som.resume()}catch{}
     if(T?.id===id&&T.fim)T={id,fim:null,r:resta()};else{const r=T?.id===id&&T.r?T.r:SES[id-1].min*60;T={id,fim:Date.now()+r*1000,r}}guardar(CHAVE+'-crono',T);pintaCrono()},
@@ -262,6 +295,8 @@ const acoes={
   desligar(){sinc=null;sincMsg='';try{localStorage.removeItem(CHAVE+'-sinc')}catch{}desenhar();avisar('Desligado. O progresso continua neste aparelho.')}};
 app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)acoes[b.dataset.a](b.dataset.id,b)});
 let tO;app.addEventListener('input',e=>{const i=e.target,s=i.dataset.onde,q=i.dataset.pq;if(!s&&!q)return;clearTimeout(tO);const g=()=>s?por('ses',s,{o:i.value}):por('que',q,{w:i.value});i.onblur=()=>{clearTimeout(tO);g();i.onblur=null};tO=setTimeout(g,400)});
+app.addEventListener('change',async e=>{const f=e.target.id==='xls'&&e.target.files[0];if(!f)return;e.target.value='';
+  try{juntarPlanilha(await f.arrayBuffer(),f.name)}catch{xlsMsg='Não reconheci este arquivo. Escolha a planilha do cronograma, em .xlsx, com a aba CRONOGRAMA. Nada foi mudado.';desenhar()}});
 app.addEventListener('change',async e=>{if(e.target.id!=='arq'||!e.target.files[0])return;
   try{const o=JSON.parse(await e.target.files[0].text());if(!o.ses||!o.car)throw 0;const n=juntar(o);guardar(CHAVE,st);mudou=true;agendar();desenhar();avisar(n?'Backup restaurado.':'O backup já estava todo aqui.')}catch{avisar('Este arquivo não é um backup do aplicativo.')}});
 addEventListener('hashchange',()=>{gravaTempo();if(rota()==='hoje')lista=false;desenhar(1)});

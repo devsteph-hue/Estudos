@@ -10,6 +10,10 @@
 | `04-icone.png` | O ícone | Não |
 | `05-instalar.webmanifest` | Permite instalar no celular | Não |
 | `06-sem-internet.js` | Permite abrir sem internet | Não |
+| `07-cronograma-total.js` | Cartões, mapas e questões de cada dia | Não |
+| `08-abrir-xlsx.js` | Abre arquivos do Excel | Não |
+| `09-planilha.js` | Junta o aplicativo com a planilha | Não |
+| `10-planilha-modelo.xlsx` | A planilha em branco | Não |
 | `index.html` | A página que abre o app | Não |
 | `semana-01.js`, `semana-02.js`... | Conteúdo de cada semana | **Só se houver correção** |
 
@@ -30,6 +34,10 @@ O repositório público mostra o cronograma e o conteúdo, mas não o seu progre
 ## Celular e computador com o mesmo progresso
 No site publicado, abra **Progresso > Celular e computador juntos** e siga os passos em cada aparelho.
 Nunca coloque a chave do GitHub em um arquivo do repositório.
+
+## Aplicativo e planilha com o mesmo progresso
+No site, abra **Progresso > Aplicativo e planilha juntos**. Escolha a sua planilha e guarde a que baixar no lugar da antiga.
+Vale repetir uma vez por semana. Se os dois tiverem anotações diferentes em “Onde parei”, vale a do aplicativo.
 
 ## Se um dia precisar corrigir algum conteúdo
 Envie só o arquivo corrigido, com o mesmo nome, para o mesmo repositório, em **Add file > Upload files**.
